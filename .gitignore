@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+server/node_modules/
+client/node_modules/
+
+# Environment variables (keep secrets private; only .env.example is committed)
+.env
+.env.*
+!.env.example
+server/.env
+client/.env
+
+# Build outputs
+client/dist/
+dist/
+
+# Local uploaded user media (keep directory via .gitkeep)
+server/uploads/*
+!server/uploads/.gitkeep
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
