@@ -11,8 +11,10 @@ import {
   LayoutGrid,
   SlidersHorizontal,
   X,
+  Sparkles,
 } from 'lucide-react';
 import api from '../api/axios';
+import { useToast } from '../context/ToastContext';
 import ListingCard from '../components/ListingCard';
 import FilterSidebar from '../components/FilterSidebar';
 import MapView from '../components/MapView';
@@ -30,6 +32,7 @@ const INITIAL_FILTERS = {
 
 export default function HomePage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const { toast } = useToast();
   const initialType = searchParams.get('type') === 'tiffin' ? 'tiffin' : 'pg';
 
   const [activeType, setActiveType] = useState(initialType);
@@ -39,6 +42,8 @@ export default function HomePage() {
   const [viewMode, setViewMode] = useState('list');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [filters, setFilters] = useState(INITIAL_FILTERS);
+  const [aiParsing, setAiParsing] = useState(false);
+  const [aiResultInfo, setAiResultInfo] = useState(null);
 
   const activeFilterCount =
     (filters.minPrice ? 1 : 0) +
@@ -106,7 +111,59 @@ export default function HomePage() {
     setSearchInput('');
     setCityInput('');
     setFilters(INITIAL_FILTERS);
+    setAiResultInfo(null);
   };
+
+  const handleAiSmartSearch = async (customQuery) => {
+    const queryToParse = (customQuery ?? searchInput).trim();
+    if (queryToParse.length < 3) {
+      toast.info('Type a natural query like "Girls PG near MIT-WPU under 8000 with Wi-Fi"');
+      return;
+    }
+
+    setAiParsing(true);
+    try {
+      const { data } = await api.post('/ai/smart-search', { query: queryToParse });
+      const f = data.filters || {};
+      const nextType = f.type === 'tiffin' ? 'tiffin' : 'pg';
+
+      setActiveType(nextType);
+      setSearchParams({ type: nextType });
+      setCityInput(f.city || '');
+      setSearchInput(f.search || '');
+      setFilters({
+        minPrice: f.minBudget ? String(f.minBudget) : '',
+        maxPrice: f.maxBudget ? String(f.maxBudget) : '',
+        gender: f.gender || '',
+        roomType: f.roomType || '',
+        amenities: Array.isArray(f.amenities) ? f.amenities : [],
+        mealType: f.mealType || '',
+        plan: f.plan || '',
+        deliveryMode: f.deliveryMode || '',
+      });
+      setAiResultInfo({
+        query: data.query,
+        filters: f,
+        source: data.source,
+        notice: data.notice,
+      });
+
+      if (data.notice) {
+        toast.info(data.notice);
+      } else {
+        toast.success('AI Smart Search filters applied!');
+      }
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'AI Smart Search failed');
+    } finally {
+      setAiParsing(false);
+    }
+  };
+
+  const isNaturalLanguageQuery = (text) =>
+    /\b(under|below|within|with|near|girls?|boys?|co-?ed|veg|non-?veg|jain|tiffin|pg|hostel|wifi|wi-fi)\b/i.test(
+      text
+    ) && text.trim().split(/\s+/).length >= 3;
 
   return (
     <div>
@@ -131,7 +188,11 @@ export default function HomePage() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              fetchListings();
+              if (isNaturalLanguageQuery(searchInput) && !aiResultInfo) {
+                handleAiSmartSearch();
+              } else {
+                fetchListings();
+              }
             }}
             className="mt-8 grid gap-3 rounded-2xl bg-white p-3 text-slate-900 shadow-xl md:grid-cols-12"
           >
@@ -139,18 +200,21 @@ export default function HomePage() {
               <Search className="h-5 w-5 shrink-0 text-slate-400" />
               <input
                 type="text"
-                placeholder="Search area, college, office (e.g., Koramangala, MIT-WPU)"
+                placeholder="Try AI: 'Girls PG near MIT-WPU under 8000 with Wi-Fi'"
                 value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
+                onChange={(e) => {
+                  setSearchInput(e.target.value);
+                  if (aiResultInfo) setAiResultInfo(null);
+                }}
                 className="w-full text-sm focus:outline-none"
               />
             </div>
 
-            <div className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 md:col-span-3">
+            <div className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2.5 md:col-span-2">
               <MapPin className="h-5 w-5 shrink-0 text-slate-400" />
               <input
                 type="text"
-                placeholder="City (Bengaluru, Pune, Delhi)"
+                placeholder="City"
                 value={cityInput}
                 onChange={(e) => setCityInput(e.target.value)}
                 className="w-full text-sm focus:outline-none"
@@ -168,15 +232,26 @@ export default function HomePage() {
               />
             </div>
 
-            <button
-              type="submit"
-              className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white transition hover:bg-indigo-700 md:col-span-2"
-            >
-              Search
-            </button>
+            <div className="flex gap-2 md:col-span-3">
+              <button
+                type="button"
+                disabled={aiParsing}
+                onClick={() => handleAiSmartSearch()}
+                className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 px-3 py-2.5 text-xs font-bold text-white shadow-sm transition hover:from-violet-700 hover:to-indigo-700 disabled:opacity-60 sm:text-sm"
+              >
+                <Sparkles className="h-4 w-4 shrink-0" />
+                {aiParsing ? 'Parsing...' : 'AI Search'}
+              </button>
+              <button
+                type="submit"
+                className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800"
+              >
+                Search
+              </button>
+            </div>
           </form>
 
-          {/* Quick Cities */}
+          {/* Quick Cities & AI Prompts */}
           <div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-indigo-100">
             <span className="font-medium">Popular:</span>
             {['Bengaluru', 'Pune', 'Delhi', 'Hyderabad'].map((city) => (
@@ -193,7 +268,72 @@ export default function HomePage() {
                 {city}
               </button>
             ))}
+            <span className="ml-1 font-medium text-indigo-200">| ✨ Try AI:</span>
+            {[
+              'Girls PG near MIT-WPU under 8000 with Wi-Fi and food',
+              'Veg tiffin in Pune under 3000',
+            ].map((sample) => (
+              <button
+                key={sample}
+                type="button"
+                onClick={() => handleAiSmartSearch(sample)}
+                className="rounded-full border border-white/25 bg-white/10 px-3 py-1 text-left font-medium text-white transition hover:bg-white/20"
+              >
+                &ldquo;{sample}&rdquo;
+              </button>
+            ))}
           </div>
+
+          {aiResultInfo && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/25 bg-white/15 px-4 py-2.5 text-xs text-white backdrop-blur">
+              <div className="flex flex-wrap items-center gap-2">
+                <Sparkles className="h-4 w-4 text-amber-300" />
+                <span className="font-bold">
+                  AI Parsed ({aiResultInfo.source === 'gemini' ? 'Gemini' : 'Smart Match'}):
+                </span>
+                <span className="rounded-full bg-white/20 px-2.5 py-0.5 font-semibold uppercase">
+                  {aiResultInfo.filters.type}
+                </span>
+                {aiResultInfo.filters.city && (
+                  <span className="rounded-full bg-white/20 px-2.5 py-0.5">
+                    City: {aiResultInfo.filters.city}
+                  </span>
+                )}
+                {aiResultInfo.filters.search && (
+                  <span className="rounded-full bg-white/20 px-2.5 py-0.5">
+                    Near: {aiResultInfo.filters.search}
+                  </span>
+                )}
+                {aiResultInfo.filters.maxBudget && (
+                  <span className="rounded-full bg-white/20 px-2.5 py-0.5">
+                    Max ₹{Number(aiResultInfo.filters.maxBudget).toLocaleString('en-IN')}
+                  </span>
+                )}
+                {aiResultInfo.filters.gender && (
+                  <span className="rounded-full bg-white/20 px-2.5 py-0.5">
+                    {aiResultInfo.filters.gender}
+                  </span>
+                )}
+                {aiResultInfo.filters.mealType && (
+                  <span className="rounded-full bg-white/20 px-2.5 py-0.5">
+                    {aiResultInfo.filters.mealType}
+                  </span>
+                )}
+                {aiResultInfo.filters.amenities?.map((am) => (
+                  <span key={am} className="rounded-full bg-white/20 px-2.5 py-0.5">
+                    {am}
+                  </span>
+                ))}
+              </div>
+              <button
+                type="button"
+                onClick={resetAll}
+                className="font-semibold text-indigo-100 underline hover:text-white"
+              >
+                Clear AI
+              </button>
+            </div>
+          )}
         </div>
       </section>
 

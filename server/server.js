@@ -102,6 +102,7 @@ app.use('/api/reviews', require('./routes/reviewRoutes'));
 app.use('/api/uploads', require('./routes/uploadRoutes'));
 app.use('/api/admin', require('./routes/adminRoutes'));
 app.use('/api/notifications', require('./routes/notificationRoutes'));
+app.use('/api/ai', require('./routes/aiRoutes'));
 
 app.use(notFound);
 app.use(errorHandler);

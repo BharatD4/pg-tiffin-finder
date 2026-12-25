@@ -7,6 +7,7 @@ import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import CompareBar from './components/CompareBar';
 import CompareModal from './components/CompareModal';
+import AiChatAssistant from './components/AiChatAssistant';
 import HomePage from './pages/HomePage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
@@ -90,6 +91,7 @@ export default function App() {
               <Footer />
               <CompareBar />
               <CompareModal />
+              <AiChatAssistant />
             </div>
           </BrowserRouter>
         </CompareProvider>

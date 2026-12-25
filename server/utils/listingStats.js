@@ -16,6 +16,7 @@ const recalculateListingRatings = async (listingId) => {
       },
       totalReviews: 0,
       verifiedReviewsCount: 0,
+      $unset: { aiSummary: 1 },
     });
     return;
   }
@@ -56,6 +57,7 @@ const recalculateListingRatings = async (listingId) => {
     },
     totalReviews: total,
     verifiedReviewsCount: verifiedCount,
+    $unset: { aiSummary: 1 },
   });
 };
 

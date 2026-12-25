@@ -189,6 +189,14 @@ const listingSchema = new mongoose.Schema(
       default: 0,
       index: true,
     },
+    aiSummary: {
+      pros: { type: [String], default: [] },
+      cons: { type: [String], default: [] },
+      bestFor: { type: String, default: '' },
+      reviewCount: { type: Number, default: 0 },
+      source: { type: String, enum: ['gemini', 'fallback'], default: 'fallback' },
+      generatedAt: { type: Date },
+    },
   },
   { timestamps: true }
 );

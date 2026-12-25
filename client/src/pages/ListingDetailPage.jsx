@@ -18,6 +18,7 @@ import api, { FALLBACK_IMAGE, resolveAssetUrl } from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import ReviewSection from '../components/ReviewSection';
+import AiReviewSummaryCard from '../components/AiReviewSummaryCard';
 
 export default function ListingDetailPage() {
   const { id } = useParams();
@@ -29,6 +30,7 @@ export default function ListingDetailPage() {
   const [isVerifiedStay, setIsVerifiedStay] = useState(false);
   const [loading, setLoading] = useState(true);
   const [activePhoto, setActivePhoto] = useState(0);
+  const [summaryRefreshKey, setSummaryRefreshKey] = useState(0);
 
   // Inquiry / Visit / Trial Form
   const [inquiryType, setInquiryType] = useState('visit');
@@ -411,11 +413,20 @@ export default function ListingDetailPage() {
             </div>
           )}
 
+          {/* AI Verified Review Summary */}
+          <AiReviewSummaryCard
+            listingId={listing._id}
+            refreshKey={summaryRefreshKey}
+          />
+
           {/* Verified Reviews Section */}
           <ReviewSection
             listing={listing}
             isVerifiedStay={isVerifiedStay}
-            onReviewsUpdated={fetchListing}
+            onReviewsUpdated={() => {
+              fetchListing();
+              setSummaryRefreshKey((k) => k + 1);
+            }}
           />
         </div>
 
